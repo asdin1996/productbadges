@@ -1,6 +1,5 @@
 # Dependencias de Composer
 vendor/
-composer.lock
 
 # Caché y logs de PrestaShop
 var/cache/

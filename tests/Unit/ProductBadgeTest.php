@@ -1,15 +1,8 @@
 <?php
 /**
- * Tests unitarios para ProductBadge
+ * Tests unitarios para ProductBadge.
  *
- * Cubre todos los métodos públicos estáticos de la clase:
- *   - getAvailablePositions()
- *   - isValidHexColor()
- *   - getAll()
- *   - getByProduct()
- *   - getAssignedIdsByProduct()
- *   - assignToProduct()
- *   - deleteProductAssignments()
+ * @author Asdin
  */
 
 declare(strict_types=1);
@@ -19,13 +12,25 @@ use PHPUnit\Framework\TestCase;
 class ProductBadgeTest extends TestCase
 {
     // -----------------------------------------------------------------------
+    // Limpieza obligatoria entre tests
+    // -----------------------------------------------------------------------
+
+    /**
+     * Elimina el mock inyectado para que no contamine el test siguiente.
+     */
+    protected function tearDown(): void
+    {
+        Db::resetInstance();
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers privados
     // -----------------------------------------------------------------------
 
     /**
      * Crea un mock de Db e inyecta esa instancia como singleton.
      *
-     * @param array $methods Métodos a mockear
+     * @param string[] $methods Métodos a mockear
      * @return \PHPUnit\Framework\MockObject\MockObject&Db
      */
     private function crearMockDb(array $methods = []): object
@@ -77,15 +82,16 @@ class ProductBadgeTest extends TestCase
         $this->assertTrue(ProductBadge::isValidHexColor($color));
     }
 
+    /** @return array<string, array{string}> */
     public function proveedorColoresValidos(): array
     {
         return [
-            'negro'                   => ['#000000'],
-            'blanco'                  => ['#FFFFFF'],
-            'rojo puro'               => ['#FF0000'],
-            'letras minúsculas'       => ['#ff0000'],
-            'mezcla mayús y minús'    => ['#aAbBcC'],
-            'color arbitrario'        => ['#1A2B3C'],
+            'negro'                => ['#000000'],
+            'blanco'               => ['#FFFFFF'],
+            'rojo puro'            => ['#FF0000'],
+            'letras minúsculas'    => ['#ff0000'],
+            'mezcla mayús y minús' => ['#aAbBcC'],
+            'color arbitrario'     => ['#1A2B3C'],
         ];
     }
 
@@ -97,17 +103,18 @@ class ProductBadgeTest extends TestCase
         $this->assertFalse(ProductBadge::isValidHexColor($color));
     }
 
+    /** @return array<string, array{string}> */
     public function proveedorColoresInvalidos(): array
     {
         return [
-            'sin almohadilla'            => ['FF0000'],
-            'hex de 3 dígitos'           => ['#FFF'],
-            'hex de 8 dígitos'           => ['#FF0000FF'],
-            'cadena vacía'               => [''],
-            'solo almohadilla'           => ['#'],
-            'carácter no hex'            => ['#GGGGGG'],
-            'espacio interior'           => ['#FF 000'],
-            'nombre de color CSS'        => ['red'],
+            'sin almohadilla'     => ['FF0000'],
+            'hex de 3 dígitos'    => ['#FFF'],
+            'hex de 8 dígitos'    => ['#FF0000FF'],
+            'cadena vacía'        => [''],
+            'solo almohadilla'    => ['#'],
+            'carácter no hex'     => ['#GGGGGG'],
+            'espacio interior'    => ['#FF 000'],
+            'nombre de color CSS' => ['red'],
         ];
     }
 
@@ -130,8 +137,7 @@ class ProductBadgeTest extends TestCase
         ];
 
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn([$filaEsperada]);
+        $mockDb->method('executeS')->willReturn([$filaEsperada]);
 
         $resultado = ProductBadge::getAll(1);
 
@@ -140,13 +146,12 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que getAll devuelve un array vacío cuando la BD no retorna filas.
+     * Verifica que getAll devuelve un array vacío cuando la BD retorna false.
      */
     public function testGetAllDevuelveArrayVacioCuandoNoHayBadges(): void
     {
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn(false);
+        $mockDb->method('executeS')->willReturn(false);
 
         $resultado = ProductBadge::getAll(1);
 
@@ -154,14 +159,12 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que getAll llama a executeS exactamente una vez.
+     * Verifica que getAll ejecuta exactamente una consulta SQL.
      */
     public function testGetAllEjecutaUnaConsultaSQL(): void
     {
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->expects($this->once())
-            ->method('executeS')
-            ->willReturn([]);
+        $mockDb->expects($this->once())->method('executeS')->willReturn([]);
 
         ProductBadge::getAll(2);
     }
@@ -184,8 +187,7 @@ class ProductBadgeTest extends TestCase
         ];
 
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn([$badgeEsperada]);
+        $mockDb->method('executeS')->willReturn([$badgeEsperada]);
 
         $resultado = ProductBadge::getByProduct(42, 1);
 
@@ -199,12 +201,22 @@ class ProductBadgeTest extends TestCase
     public function testGetByProductDevuelveArrayVacioCuandoProductoSinBadges(): void
     {
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn(false);
+        $mockDb->method('executeS')->willReturn(false);
 
         $resultado = ProductBadge::getByProduct(99, 1);
 
         $this->assertSame([], $resultado);
+    }
+
+    /**
+     * Verifica que getByProduct ejecuta exactamente una consulta SQL.
+     */
+    public function testGetByProductEjecutaUnaConsultaSQL(): void
+    {
+        $mockDb = $this->crearMockDb(['executeS']);
+        $mockDb->expects($this->once())->method('executeS')->willReturn([]);
+
+        ProductBadge::getByProduct(1, 1);
     }
 
     // -----------------------------------------------------------------------
@@ -212,17 +224,16 @@ class ProductBadgeTest extends TestCase
     // -----------------------------------------------------------------------
 
     /**
-     * Verifica que getAssignedIdsByProduct devuelve los IDs como array de enteros.
+     * Verifica que getAssignedIdsByProduct extrae solo la columna id_productbadge.
      */
     public function testGetAssignedIdsByProductDevuelveLosIdsAsignados(): void
     {
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn([
-                ['id_productbadge' => '1'],
-                ['id_productbadge' => '4'],
-                ['id_productbadge' => '7'],
-            ]);
+        $mockDb->method('executeS')->willReturn([
+            ['id_productbadge' => '1'],
+            ['id_productbadge' => '4'],
+            ['id_productbadge' => '7'],
+        ]);
 
         $resultado = ProductBadge::getAssignedIdsByProduct(10);
 
@@ -230,13 +241,12 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que getAssignedIdsByProduct devuelve array vacío si el producto no tiene asignaciones.
+     * Verifica que getAssignedIdsByProduct devuelve array vacío cuando no hay asignaciones.
      */
     public function testGetAssignedIdsByProductDevuelveArrayVacioCuandoNoHayAsignaciones(): void
     {
         $mockDb = $this->crearMockDb(['executeS']);
-        $mockDb->method('executeS')
-            ->willReturn(false);
+        $mockDb->method('executeS')->willReturn(false);
 
         $resultado = ProductBadge::getAssignedIdsByProduct(10);
 
@@ -258,13 +268,8 @@ class ProductBadgeTest extends TestCase
             ->method('execute')
             ->willReturn(true); // START TRANSACTION + COMMIT
 
-        $mockDb->expects($this->once())
-            ->method('delete')
-            ->willReturn(true);
-
-        $mockDb->expects($this->once())
-            ->method('insert')
-            ->willReturn(true);
+        $mockDb->expects($this->once())->method('delete')->willReturn(true);
+        $mockDb->expects($this->once())->method('insert')->willReturn(true);
 
         $resultado = ProductBadge::assignToProduct(5, [1, 2, 3]);
 
@@ -272,23 +277,18 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que assignToProduct devuelve false y hace ROLLBACK cuando delete falla.
+     * Verifica que assignToProduct devuelve false y ejecuta ROLLBACK cuando delete falla.
      */
     public function testAssignToProductDevuelveFalseYHaceRollbackCuandoDeleteFalla(): void
     {
         $mockDb = $this->crearMockDb(['execute', 'delete', 'insert']);
 
-        // La primera llamada es START TRANSACTION, la segunda debe ser ROLLBACK
         $mockDb->expects($this->exactly(2))
             ->method('execute')
-            ->willReturn(true);
+            ->willReturn(true); // START TRANSACTION + ROLLBACK
 
-        $mockDb->expects($this->once())
-            ->method('delete')
-            ->willReturn(false);
-
-        $mockDb->expects($this->never())
-            ->method('insert');
+        $mockDb->expects($this->once())->method('delete')->willReturn(false);
+        $mockDb->expects($this->never())->method('insert');
 
         $resultado = ProductBadge::assignToProduct(5, [1, 2]);
 
@@ -296,7 +296,7 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que assignToProduct devuelve false y hace ROLLBACK cuando insert falla.
+     * Verifica que assignToProduct devuelve false y ejecuta ROLLBACK cuando insert falla.
      */
     public function testAssignToProductDevuelveFalseYHaceRollbackCuandoInsertFalla(): void
     {
@@ -304,10 +304,7 @@ class ProductBadgeTest extends TestCase
 
         $mockDb->method('execute')->willReturn(true);
         $mockDb->method('delete')->willReturn(true);
-
-        $mockDb->expects($this->once())
-            ->method('insert')
-            ->willReturn(false);
+        $mockDb->expects($this->once())->method('insert')->willReturn(false);
 
         $resultado = ProductBadge::assignToProduct(5, [1, 2]);
 
@@ -315,8 +312,7 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que assignToProduct con array vacío (sin badges) solo hace delete + commit,
-     * sin intentar insertar filas.
+     * Verifica que assignToProduct con array vacío omite el insert y ejecuta COMMIT.
      */
     public function testAssignToProductConArrayVacioNoInsertaFilas(): void
     {
@@ -324,9 +320,7 @@ class ProductBadgeTest extends TestCase
 
         $mockDb->method('execute')->willReturn(true);
         $mockDb->method('delete')->willReturn(true);
-
-        $mockDb->expects($this->never())
-            ->method('insert');
+        $mockDb->expects($this->never())->method('insert');
 
         $resultado = ProductBadge::assignToProduct(5, []);
 
@@ -334,8 +328,7 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que assignToProduct filtra los valores 0 del array de IDs.
-     * Un array con solo ceros equivale a un array vacío tras el saneado.
+     * Verifica que assignToProduct descarta IDs iguales a cero y no llama a insert.
      */
     public function testAssignToProductDescartaIdsIgualesACero(): void
     {
@@ -343,10 +336,7 @@ class ProductBadgeTest extends TestCase
 
         $mockDb->method('execute')->willReturn(true);
         $mockDb->method('delete')->willReturn(true);
-
-        // Los IDs 0 deben descartarse, por tanto insert nunca debe llamarse
-        $mockDb->expects($this->never())
-            ->method('insert');
+        $mockDb->expects($this->never())->method('insert');
 
         $resultado = ProductBadge::assignToProduct(5, [0, 0, 0]);
 
@@ -354,7 +344,7 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que assignToProduct convierte valores no enteros a entero antes de insertar.
+     * Verifica que assignToProduct acepta strings numéricas y las convierte a entero.
      */
     public function testAssignToProductConvierteValoresAEntero(): void
     {
@@ -362,11 +352,7 @@ class ProductBadgeTest extends TestCase
 
         $mockDb->method('execute')->willReturn(true);
         $mockDb->method('delete')->willReturn(true);
-
-        // Con ["3", "7"] después de intval y array_filter deben quedar [3, 7]
-        $mockDb->expects($this->once())
-            ->method('insert')
-            ->willReturn(true);
+        $mockDb->expects($this->once())->method('insert')->willReturn(true);
 
         $resultado = ProductBadge::assignToProduct(1, ['3', '7']);
 
@@ -378,14 +364,12 @@ class ProductBadgeTest extends TestCase
     // -----------------------------------------------------------------------
 
     /**
-     * Verifica que deleteProductAssignments devuelve true cuando la BD elimina filas correctamente.
+     * Verifica que deleteProductAssignments devuelve true cuando la BD tiene éxito.
      */
     public function testDeleteProductAssignmentsDevuelveTrueCuandoDeleteTieneExito(): void
     {
         $mockDb = $this->crearMockDb(['delete']);
-        $mockDb->expects($this->once())
-            ->method('delete')
-            ->willReturn(true);
+        $mockDb->expects($this->once())->method('delete')->willReturn(true);
 
         $resultado = ProductBadge::deleteProductAssignments(3);
 
@@ -398,9 +382,7 @@ class ProductBadgeTest extends TestCase
     public function testDeleteProductAssignmentsDevuelveFalseCuandoDeleteFalla(): void
     {
         $mockDb = $this->crearMockDb(['delete']);
-        $mockDb->expects($this->once())
-            ->method('delete')
-            ->willReturn(false);
+        $mockDb->expects($this->once())->method('delete')->willReturn(false);
 
         $resultado = ProductBadge::deleteProductAssignments(3);
 
@@ -408,7 +390,7 @@ class ProductBadgeTest extends TestCase
     }
 
     /**
-     * Verifica que deleteProductAssignments llama a delete con el ID de badge correcto.
+     * Verifica que deleteProductAssignments pasa el ID de badge correcto a delete().
      */
     public function testDeleteProductAssignmentsUsaElIdDeBadgeCorrecto(): void
     {

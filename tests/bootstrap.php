@@ -52,6 +52,14 @@ if (!class_exists('Db')) {
         }
 
         /**
+         * Limpia la instancia singleton tras cada test para evitar contaminación.
+         */
+        public static function resetInstance(): void
+        {
+            self::$instance = null;
+        }
+
+        /**
          * Devuelve la instancia (real o mockeada).
          *
          * @return static
