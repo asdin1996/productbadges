@@ -123,6 +123,27 @@ class AdminProductBadgesController extends ModuleAdminController
     }
 
     /**
+     * Endpoint AJAX para guardar la asignación de badges a un producto.
+     * Llamado desde la pestaña de producto vía fetch().
+     */
+    public function ajaxProcessSaveAssignment(): void
+    {
+        $idProduct = (int) Tools::getValue('id_product');
+        $badgeIds  = Tools::getValue('badge_ids', []);
+
+        if (!is_array($badgeIds)) {
+            $badgeIds = [$badgeIds];
+        }
+
+        if (!$idProduct) {
+            die(json_encode(['success' => false, 'message' => $this->l('ID de producto no válido.')]));
+        }
+
+        $result = ProductBadge::assignToProduct($idProduct, $badgeIds);
+        die(json_encode(['success' => $result]));
+    }
+
+    /**
      * Al borrar una badge también se eliminan sus asignaciones a productos.
      * PS llama a este método antes de ejecutar el delete del ObjectModel.
      */
@@ -133,69 +154,4 @@ class AdminProductBadgesController extends ModuleAdminController
         return parent::processDelete();
     }
 
-    // -------------------------------------------------------------------------
-    // Pestaña de asignación de badges a un producto
-    // -------------------------------------------------------------------------
-
-    /**
-     * Renderiza el panel de asignación de badges a un producto.
-     * Se accede desde el listado con el parámetro id_product.
-     */
-    public function renderAssignView(): string
-    {
-        $idProduct = (int) Tools::getValue('id_product');
-
-        if (!$idProduct) {
-            $this->errors[] = $this->l('Producto no encontrado.');
-            return '';
-        }
-
-        if (Tools::isSubmit('submitAssignBadges')) {
-            $this->processAssignment($idProduct);
-        }
-
-        $idLang         = (int) $this->context->language->id;
-        $allBadges      = ProductBadge::getAll($idLang);
-        $assignedIds    = ProductBadge::getAssignedIdsByProduct($idProduct);
-        $product        = new Product($idProduct, false, $idLang);
-
-        $this->context->smarty->assign([
-            'all_badges'   => $allBadges,
-            'assigned_ids' => $assignedIds,
-            'product'      => $product,
-            'form_action'  => $this->context->link->getAdminLink('AdminProductBadges') . '&assign=1&id_product=' . $idProduct,
-        ]);
-
-        return $this->context->smarty->fetch(
-            _PS_MODULE_DIR_ . $this->module->name . '/views/templates/admin/assign_badges.tpl'
-        );
-    }
-
-    private function processAssignment(int $idProduct): void
-    {
-        $badgeIds = Tools::getValue('badge_ids', []);
-
-        // Tools::getValue puede devolver string si solo se marca uno; normalizamos a array
-        if (!is_array($badgeIds)) {
-            $badgeIds = [$badgeIds];
-        }
-
-        if (ProductBadge::assignToProduct($idProduct, $badgeIds)) {
-            $this->confirmations[] = $this->l('Asignación guardada correctamente.');
-        } else {
-            $this->errors[] = $this->l('Error al guardar la asignación.');
-        }
-    }
-
-    public function initContent(): void
-    {
-        // Mostrar panel de asignación si se solicita explícitamente
-        if (Tools::getValue('assign')) {
-            $this->content .= $this->renderAssignView();
-            $this->context->smarty->assign('content', $this->content);
-            return;
-        }
-
-        parent::initContent();
-    }
 }

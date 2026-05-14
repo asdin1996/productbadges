@@ -49,7 +49,8 @@ class Productbadges extends Module
             && $this->setDefaultConfig()
             && $this->registerHook('displayProductListingActions')
             && $this->registerHook('displayProductAdditionalInfo')
-            && $this->registerHook('actionFrontControllerSetMedia');
+            && $this->registerHook('actionFrontControllerSetMedia')
+            && $this->registerHook('displayAdminProductsExtra');
     }
 
     public function uninstall(): bool
@@ -259,6 +260,31 @@ class Productbadges extends Module
         }
 
         return $this->renderBadges($params['product']['id'] ?? 0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Hooks de back office — asignación desde la ficha de producto
+    // -------------------------------------------------------------------------
+
+    /**
+     * Añade una pestaña "Badges" en el formulario de edición de producto.
+     */
+    public function hookDisplayAdminProductsExtra(array $params): string
+    {
+        $idProduct   = (int) ($params['id_product'] ?? Tools::getValue('id_product'));
+        $idLang      = (int) $this->context->language->id;
+        $allBadges   = ProductBadge::getAll($idLang);
+        $assignedIds = $idProduct ? ProductBadge::getAssignedIdsByProduct($idProduct) : [];
+
+        $this->context->smarty->assign([
+            'pb_all_badges'   => $allBadges,
+            'pb_assigned_ids' => $assignedIds,
+            'pb_max_badges'   => (int) Configuration::get(self::CFG_MAX_BADGES),
+            'pb_id_product'   => $idProduct,
+            'pb_ajax_url'     => $this->context->link->getAdminLink('AdminProductBadges'),
+        ]);
+
+        return $this->display(__FILE__, 'views/templates/admin/product_tab.tpl');
     }
 
     private function renderBadges(int $idProduct): string

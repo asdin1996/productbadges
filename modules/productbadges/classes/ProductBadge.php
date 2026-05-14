@@ -124,36 +124,21 @@ class ProductBadge extends ObjectModel
      */
     public static function assignToProduct(int $idProduct, array $badgeIds): bool
     {
-        // Sanear el array antes de usarlo — evita inserciones silenciosas de 0
         $badgeIds = array_filter(array_map('intval', $badgeIds));
+        $db       = Db::getInstance();
+        $table    = _DB_PREFIX_ . 'productbadges_product';
 
-        $db    = Db::getInstance();
-        $table = _DB_PREFIX_ . 'productbadges_product';
+        // Elimina las asignaciones actuales del producto
+        $db->execute('DELETE FROM `' . bqSQL($table) . '` WHERE `id_product` = ' . (int) $idProduct);
 
-        $db->execute('START TRANSACTION');
-
-        if (!$db->delete($table, '`id_product` = ' . (int) $idProduct)) {
-            $db->execute('ROLLBACK');
-            return false;
-        }
-
-        if (empty($badgeIds)) {
-            $db->execute('COMMIT');
-            return true;
-        }
-
-        $rows = [];
         foreach ($badgeIds as $idBadge) {
-            $rows[] = ['id_productbadge' => $idBadge, 'id_product' => (int) $idProduct];
+            $db->execute(
+                'INSERT INTO `' . bqSQL($table) . '` (`id_productbadge`, `id_product`) '
+                . 'VALUES (' . (int) $idBadge . ', ' . (int) $idProduct . ')'
+            );
         }
 
-        if (!$db->insert($table, $rows)) {
-            $db->execute('ROLLBACK');
-            return false;
-        }
-
-        $db->execute('COMMIT');
-        return true;
+        return $db->getNumberError() === 0;
     }
 
     /**
