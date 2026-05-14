@@ -29,7 +29,7 @@ class ProductBadge extends ObjectModel
     /** @var string */
     public $date_upd;
 
-    /** @var string Texto multilenguaje (tabla _lang) */
+    /** @var string Texto multidioma (tabla _lang) */
     public $text;
 
     public static $definition = [
@@ -60,6 +60,23 @@ class ProductBadge extends ObjectModel
     public static function isValidHexColor(string $color): bool
     {
         return (bool) preg_match('/^#[0-9A-Fa-f]{6}$/', $color);
+    }
+
+    /**
+     * @param int $idLang
+     * @return array
+     */
+    public static function getAll(int $idLang): array
+    {
+        $sql = 'SELECT pb.`id_productbadge`, pb.`background_color`, pb.`text_color`,
+                       pb.`position`, pb.`active`, pbl.`text`
+                FROM `' . _DB_PREFIX_ . 'productbadges` pb
+                LEFT JOIN `' . _DB_PREFIX_ . 'productbadges_lang` pbl
+                    ON pb.`id_productbadge` = pbl.`id_productbadge`
+                    AND pbl.`id_lang` = ' . (int) $idLang . '
+                ORDER BY pb.`id_productbadge` ASC';
+
+        return Db::getInstance()->executeS($sql) ?: [];
     }
 
     /**
