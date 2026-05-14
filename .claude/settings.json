@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "statusMessage": "Validando sintaxis PHP...",
+            "command": "INPUT=$(cat); FILE=$(echo \"$INPUT\" | php -r \"echo json_decode(file_get_contents('php://stdin'))->tool_input->file_path ?? '';\"); if [[ \"$FILE\" == *.php ]]; then php -l \"$FILE\" 2>&1; printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Fichero PHP modificado: %s — invoca el agente calidad-codigo para revision completa.\"}}\\n' \"$FILE\"; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
